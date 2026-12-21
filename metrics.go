@@ -23,7 +23,17 @@ func (cfg *apiConfig) getMetrics() http.Handler {
 
 func (cfg *apiConfig) resetMetrics() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if cfg.platform != "dev" {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		err := cfg.dbQueries.DeleteUsers(r.Context())
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Couldn't delete users")
+			return
+		}
 		w.WriteHeader(200)
+		
 		cfg.fileserverHits.Swap(int32(0))
 	})
 }

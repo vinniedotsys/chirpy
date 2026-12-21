@@ -15,6 +15,7 @@ import (
 type apiConfig struct {
 	fileserverHits atomic.Int32
 	dbQueries *database.Queries
+	platform string
 }
 
 
@@ -29,14 +30,16 @@ func main() {
 	apiCfg := apiConfig{
 		fileserverHits: atomic.Int32{},
 		dbQueries: database.New(db),
+		platform: os.Getenv("PLATFORM"),
 	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", handlerReadiness)	
 	mux.Handle("/app/", apiCfg.middlewareMetricsInc(http.StripPrefix("/app",http.FileServer(http.Dir(".")))))
 	mux.Handle("GET /metrics", apiCfg.getMetrics())
-	mux.Handle("POST /reset", apiCfg.resetMetrics())
+	mux.Handle("POST /admin/reset", apiCfg.resetMetrics())
 	mux.HandleFunc("POST /api/validate_chirp", validate)
+	mux.HandleFunc("POST /api/users", apiCfg.addUser)
 
 	server := http.Server{
 		Handler: mux,
