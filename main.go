@@ -38,7 +38,7 @@ func main() {
 	mux.Handle("/app/", apiCfg.middlewareMetricsInc(http.StripPrefix("/app",http.FileServer(http.Dir(".")))))
 	mux.Handle("GET /metrics", apiCfg.getMetrics())
 	mux.Handle("POST /admin/reset", apiCfg.resetMetrics())
-	mux.HandleFunc("POST /api/validate_chirp", validate)
+	mux.HandleFunc("POST /api/chirps", apiCfg.validate)
 	mux.HandleFunc("POST /api/users", apiCfg.addUser)
 
 	server := http.Server{

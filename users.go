@@ -4,7 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"time"
-	"uuid"
+
+	"github.com/google/uuid"
 )
 
 type User struct {
@@ -34,7 +35,7 @@ func (cfg *apiConfig) addUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	return_user := User{
-		ID: uuid.UUID(user.ID),
+		ID: user.ID,
 		CreatedAt: user.CreatedAt,
 		UpdatedAt: user.UpdatedAt,
 		Email: user.Email,

@@ -1,0 +1,77 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/vinniedotsys/chirpy/internal/database"
+)
+
+func sanitize(message string) string{
+	var sanitized []string
+	badWords := []string{"kerfuffle", "sharbert", "fornax"}
+	words := strings.Split(message, " ")
+	for _, word := range words {
+		if slices.Contains(badWords, strings.ToLower(word)) {
+			sanitized = append(sanitized, "****")
+		} else {
+			sanitized = append(sanitized, word)
+		}
+	}
+	return strings.Join(sanitized, " ")
+}
+
+func (cfg *apiConfig) validate(w http.ResponseWriter, r *http.Request) {
+	type parameters struct {
+		Body string `json:"body"`
+		User_id uuid.UUID `json:"user_id"`
+	}
+
+	type response struct {
+		ID uuid.UUID `json:"id"`
+		CreatedAt time.Time `json:"created_at"`
+		UpdatedAt time.Time `json:"updated_at"`
+		Cleaned_body string `json:"body"`
+		User_id uuid.UUID `json:"user_id"`
+	}
+
+	decoder := json.NewDecoder(r.Body)
+	params := parameters{}
+	err := decoder.Decode(&params)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Couldn't decode parameters")
+		return
+	}
+	if len(params.Body) > 140 {
+		respondWithError(w, 400, "Chirp is too long")
+		return
+	}
+
+	query_params := database.CreateChirpParams{
+		Body: sanitize(params.Body),
+		UserID: params.User_id,
+	}
+
+	chirp, err := cfg.dbQueries.CreateChirp(r.Context(), query_params)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, fmt.Sprintf("Couldn't write to DB:\n %v", err))
+		return
+	}
+
+	return_values := response{
+		ID: chirp.ID,
+		CreatedAt: chirp.CreatedAt,
+		UpdatedAt: chirp.UpdatedAt,
+		Cleaned_body: chirp.Body,
+		User_id: chirp.UserID,
+	}
+
+	respondWithJSON(w, http.StatusCreated, return_values)
+
+}
+
