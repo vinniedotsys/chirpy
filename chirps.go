@@ -12,6 +12,15 @@ import (
 	"github.com/vinniedotsys/chirpy/internal/database"
 )
 
+
+type responseChirp struct {
+	ID uuid.UUID `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Cleaned_body string `json:"body"`
+	User_id uuid.UUID `json:"user_id"`
+}
+
 func sanitize(message string) string{
 	var sanitized []string
 	badWords := []string{"kerfuffle", "sharbert", "fornax"}
@@ -32,13 +41,6 @@ func (cfg *apiConfig) validate(w http.ResponseWriter, r *http.Request) {
 		User_id uuid.UUID `json:"user_id"`
 	}
 
-	type response struct {
-		ID uuid.UUID `json:"id"`
-		CreatedAt time.Time `json:"created_at"`
-		UpdatedAt time.Time `json:"updated_at"`
-		Cleaned_body string `json:"body"`
-		User_id uuid.UUID `json:"user_id"`
-	}
 
 	decoder := json.NewDecoder(r.Body)
 	params := parameters{}
@@ -63,7 +65,7 @@ func (cfg *apiConfig) validate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	return_values := response{
+	return_values := responseChirp{
 		ID: chirp.ID,
 		CreatedAt: chirp.CreatedAt,
 		UpdatedAt: chirp.UpdatedAt,
@@ -75,3 +77,22 @@ func (cfg *apiConfig) validate(w http.ResponseWriter, r *http.Request) {
 
 }
 
+func (cfg *apiConfig) getChirps(w http.ResponseWriter, r *http.Request) {
+	chirps, err := cfg.dbQueries.GetAllChirps(r.Context())
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Couldn't get chirps")
+		return
+	}
+	var return_values []responseChirp
+	for _, chirp := range chirps {
+		return_values = append(return_values, responseChirp{
+			ID: chirp.ID,
+			CreatedAt: chirp.CreatedAt,
+			UpdatedAt: chirp.UpdatedAt,
+			Cleaned_body: chirp.Body,
+			User_id: chirp.UserID,
+		})
+	}
+	
+	respondWithJSON(w, http.StatusOK, return_values)
+}
