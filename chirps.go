@@ -96,3 +96,26 @@ func (cfg *apiConfig) getChirps(w http.ResponseWriter, r *http.Request) {
 	
 	respondWithJSON(w, http.StatusOK, return_values)
 }
+
+func (cfg *apiConfig) getChirp(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(r.PathValue("chirpID"))
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, fmt.Sprintf("Couldn't convert ID: %v %v", err, r.PathValue("chirpID")))
+		return
+	}
+
+	chirp, err := cfg.dbQueries.GetChirp(r.Context(), id)
+	if err != nil {
+		respondWithError(w, http.StatusNotFound, "Couldn't get chirp")
+		return
+	}
+
+	respondWithJSON(w, http.StatusOK, responseChirp{
+		ID: chirp.ID,
+		CreatedAt: chirp.CreatedAt,
+		UpdatedAt: chirp.UpdatedAt,
+		Cleaned_body: chirp.Body,
+		User_id: chirp.UserID,
+	})
+
+}
