@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -198,6 +199,88 @@ func TestValidateJWT_RejectsNoneAlgorithm(t *testing.T) {
 
 	if _, err := ValidateJWT(signed, "secret"); err == nil {
 		t.Error("expected error for unsigned 'none' algorithm token")
+	}
+}
+
+func TestGetBearerToken(t *testing.T) {
+	tests := []struct {
+		name    string
+		headers http.Header
+		want    string
+		wantErr bool
+	}{
+		{
+			name:    "valid bearer token",
+			headers: http.Header{"Authorization": []string{"Bearer abc123"}},
+			want:    "abc123",
+		},
+		{
+			name:    "extra whitespace around token",
+			headers: http.Header{"Authorization": []string{"Bearer   abc123  "}},
+			want:    "abc123",
+		},
+		{
+			name:    "token containing a space is kept as is",
+			headers: http.Header{"Authorization": []string{"Bearer abc 123"}},
+			want:    "abc 123",
+		},
+		{
+			name:    "missing header",
+			headers: http.Header{},
+			wantErr: true,
+		},
+		{
+			name:    "nil headers",
+			headers: nil,
+			wantErr: true,
+		},
+		{
+			name:    "empty header value",
+			headers: http.Header{"Authorization": []string{""}},
+			wantErr: true,
+		},
+		{
+			name:    "scheme only, no trailing space",
+			headers: http.Header{"Authorization": []string{"Bearer"}},
+			wantErr: true,
+		},
+		{
+			name:    "scheme with trailing space but no token",
+			headers: http.Header{"Authorization": []string{"Bearer "}},
+			wantErr: true,
+		},
+		{
+			name:    "lowercase scheme is rejected",
+			headers: http.Header{"Authorization": []string{"bearer abc123"}},
+			wantErr: true,
+		},
+		{
+			name:    "wrong scheme",
+			headers: http.Header{"Authorization": []string{"Basic dXNlcjpwYXNz"}},
+			wantErr: true,
+		},
+		{
+			name:    "token without scheme",
+			headers: http.Header{"Authorization": []string{"abc123"}},
+			wantErr: true,
+		},
+		{
+			name:    "old-style Bearer header is ignored",
+			headers: http.Header{"Bearer": []string{"abc123"}},
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := GetBearerToken(tt.headers)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
 	}
 }
 

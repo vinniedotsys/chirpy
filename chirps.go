@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/vinniedotsys/chirpy/internal/auth"
 	"github.com/vinniedotsys/chirpy/internal/database"
 )
 
@@ -38,17 +39,29 @@ func sanitize(message string) string{
 func (cfg *apiConfig) validate(w http.ResponseWriter, r *http.Request) {
 	type parameters struct {
 		Body string `json:"body"`
-		User_id uuid.UUID `json:"user_id"`
 	}
 
+	token, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		respondWithError(w, http.StatusUnauthorized, "Couldn't extract auth token")
+		return
+	}
+
+	userID, err := auth.ValidateJWT(token, cfg.jwt_secret)
+	if err != nil {
+		respondWithError(w, http.StatusUnauthorized, "Invalid token")
+		return
+	}
 
 	decoder := json.NewDecoder(r.Body)
 	params := parameters{}
-	err := decoder.Decode(&params)
+	err = decoder.Decode(&params)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Couldn't decode parameters")
 		return
 	}
+
+
 	if len(params.Body) > 140 {
 		respondWithError(w, 400, "Chirp is too long")
 		return
@@ -56,7 +69,7 @@ func (cfg *apiConfig) validate(w http.ResponseWriter, r *http.Request) {
 
 	query_params := database.CreateChirpParams{
 		Body: sanitize(params.Body),
-		UserID: params.User_id,
+		UserID: userID,
 	}
 
 	chirp, err := cfg.dbQueries.CreateChirp(r.Context(), query_params)
