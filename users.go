@@ -16,6 +16,7 @@ type User struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	Email     string    `json:"email"`
 	Token	  string    `json:"token"`
+	Refresh_token string `json:"refresh_token"`
 }
 
 func (cfg *apiConfig) addUser(w http.ResponseWriter, r *http.Request) {
@@ -64,7 +65,6 @@ func (cfg *apiConfig) loginUser(w http.ResponseWriter, r *http.Request) {
 	type parameters struct {
 		Email string `json:"email"`
 		Password string `json:"password"`
-		Expire int `json:"expires_in_seconds"`
 	}
 
 	decoder := json.NewDecoder(r.Body)
@@ -88,16 +88,25 @@ func (cfg *apiConfig) loginUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if check {
-		var expiring time.Duration
-		if 0 < params.Expire && params.Expire < 3600 {
-			expiring = time.Duration(params.Expire) * time.Second
-		} else {
-			expiring = time.Duration(3600) * time.Second
-		}
+		expiring := time.Duration(3600) * time.Second
 		
 		token, err := auth.MakeJWT(user.ID, cfg.jwt_secret, expiring)
 		if err != nil {
 			respondWithError(w, http.StatusInternalServerError, "Couldn't generate token")
+			return
+		}
+		
+		refresh_token := auth.MakeRefreshToken()
+
+		refresh_params := database.CreateRefreshTokenParams{
+			Token: refresh_token,
+			UserID: user.ID,
+			ExpiresAt: time.Now().AddDate(0, 0, 60),
+		}
+
+		db_rtoken, err := cfg.dbQueries.CreateRefreshToken(r.Context(), refresh_params)
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Couldn't generate refresh token")
 			return
 		}
 
@@ -107,6 +116,7 @@ func (cfg *apiConfig) loginUser(w http.ResponseWriter, r *http.Request) {
 			UpdatedAt: user.UpdatedAt,
 			Email: user.Email,
 			Token: token,
+			Refresh_token: db_rtoken.Token,
 		}
 
 		respondWithJSON(w, http.StatusOK, return_user)
