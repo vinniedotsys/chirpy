@@ -79,7 +79,7 @@ func TestMakeAndValidateJWT(t *testing.T) {
 	userID := uuid.New()
 	secret := "super-secret"
 
-	token, err := MakeJWT(userID, secret, time.Hour)
+	token, err := MakeJWT(userID, secret)
 	if err != nil {
 		t.Fatalf("MakeJWT error: %v", err)
 	}
@@ -97,7 +97,7 @@ func TestMakeAndValidateJWT(t *testing.T) {
 }
 
 func TestValidateJWT_WrongSecret(t *testing.T) {
-	token, err := MakeJWT(uuid.New(), "right-secret", time.Hour)
+	token, err := MakeJWT(uuid.New(), "right-secret")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,17 +108,6 @@ func TestValidateJWT_WrongSecret(t *testing.T) {
 	}
 	if got != uuid.Nil {
 		t.Errorf("expected nil UUID, got %v", got)
-	}
-}
-
-func TestValidateJWT_Expired(t *testing.T) {
-	token, err := MakeJWT(uuid.New(), "secret", -time.Minute)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := ValidateJWT(token, "secret"); err == nil {
-		t.Error("expected error for expired token")
 	}
 }
 
@@ -163,7 +152,7 @@ func TestMakeJWT_Claims(t *testing.T) {
 	userID := uuid.New()
 	secret := "secret"
 
-	signed, err := MakeJWT(userID, secret, time.Hour)
+	signed, err := MakeJWT(userID, secret)
 	if err != nil {
 		t.Fatal(err)
 	}

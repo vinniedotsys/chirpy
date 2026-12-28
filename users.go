@@ -88,9 +88,7 @@ func (cfg *apiConfig) loginUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if check {
-		expiring := time.Duration(3600) * time.Second
-		
-		token, err := auth.MakeJWT(user.ID, cfg.jwt_secret, expiring)
+		token, err := auth.MakeJWT(user.ID, cfg.jwt_secret)
 		if err != nil {
 			respondWithError(w, http.StatusInternalServerError, "Couldn't generate token")
 			return
@@ -125,3 +123,69 @@ func (cfg *apiConfig) loginUser(w http.ResponseWriter, r *http.Request) {
 	respondWithError(w, http.StatusUnauthorized, "Can't log you in with that email/password combo")
 
 }
+func (cfg *apiConfig) refreshToken(w http.ResponseWriter, r *http.Request) {
+	type refresh struct {
+		Token string `json:"token"`
+	}
+
+	token_id, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		respondWithError(w, http.StatusUnauthorized, "Couldn't find a valid refresh token")
+		return
+	}
+
+	token, err := cfg.dbQueries.GetToken(r.Context(), token_id)
+	if err != nil {
+		respondWithError(w, http.StatusUnauthorized, "Couldn't find a valid refresh token in DB")
+		return
+	}
+
+	if token.RevokedAt.Valid || time.Now().After(token.ExpiresAt) {
+		respondWithError(w, http.StatusUnauthorized, "Refresh token invalid")
+		return
+	}
+
+	user, err := cfg.dbQueries.GetUserFromRefreshToken(r.Context(), token_id)
+	if err != nil {
+		respondWithError(w, http.StatusUnauthorized, "Couldn't find a valid user for this token")
+		return
+	}
+
+	jwt_token, err := auth.MakeJWT(user.ID, cfg.jwt_secret) 
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Couldn't generate token")
+		return
+	}
+
+	respondWithJSON(w, http.StatusOK, refresh{
+		Token: jwt_token,
+	})
+
+}
+
+func (cfg *apiConfig) revoke(w http.ResponseWriter, r *http.Request) {
+	token_id, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		respondWithError(w, http.StatusUnauthorized, "Couldn't find a valid refresh token")
+		return
+	}
+
+	token, err := cfg.dbQueries.GetToken(r.Context(), token_id)
+	if err != nil {
+		respondWithError(w, http.StatusUnauthorized, "Couldn't find a valid refresh token in DB")
+		return
+	}
+
+	if token.RevokedAt.Valid || time.Now().After(token.ExpiresAt) {
+		respondWithError(w, http.StatusUnauthorized, "Refresh token invalid")
+		return
+	}
+
+	err = cfg.dbQueries.RevokeToken(r.Context(), token_id)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Couldn't revoke token")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
