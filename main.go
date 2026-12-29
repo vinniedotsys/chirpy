@@ -47,6 +47,7 @@ func main() {
 	mux.HandleFunc("POST /api/login", apiCfg.loginUser)
 	mux.HandleFunc("POST /api/refresh", apiCfg.refreshToken)
 	mux.HandleFunc("POST /api/revoke", apiCfg.revoke)
+	mux.HandleFunc("PUT /api/users", apiCfg.updateUser)
 
 	server := http.Server{
 		Handler: mux,
