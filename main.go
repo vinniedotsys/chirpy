@@ -17,6 +17,7 @@ type apiConfig struct {
 	dbQueries *database.Queries
 	platform string
 	jwt_secret string
+	polka_key string
 }
 
 
@@ -33,6 +34,7 @@ func main() {
 		dbQueries: database.New(db),
 		platform: os.Getenv("PLATFORM"),
 		jwt_secret: os.Getenv("JWT_SECRET"),
+		polka_key: os.Getenv("POLKA_KEY"),
 	}
 
 	mux := http.NewServeMux()

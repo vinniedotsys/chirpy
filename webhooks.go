@@ -2,9 +2,11 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 
 	"github.com/google/uuid"
+	"github.com/vinniedotsys/chirpy/internal/auth"
 )
 
 
@@ -16,9 +18,19 @@ func (cfg *apiConfig) polkaWebhook(w http.ResponseWriter, r *http.Request) {
 		} `json:"data"`
 	}
 
+	api_key, err := auth.GetAPIKey(r.Header)
+	if err != nil {
+		respondWithError(w, http.StatusUnauthorized, fmt.Sprintf("Error parsing API key: %v", err))
+		return
+	}
+	if api_key != cfg.polka_key {
+		respondWithError(w, http.StatusForbidden, "Auth failure")
+		return
+	}
+
 	decoder := json.NewDecoder(r.Body)
 	webhook_params := webhook{}
-	err := decoder.Decode(&webhook_params)
+	err = decoder.Decode(&webhook_params)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Couldn't decode parameters")
 		return
