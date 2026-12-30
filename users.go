@@ -17,6 +17,7 @@ type User struct {
 	Email     string    `json:"email"`
 	Token	  string    `json:"token"`
 	Refresh_token string `json:"refresh_token"`
+	IsChirpyRed bool `json:"is_chirpy_red"`
 }
 
 func (cfg *apiConfig) addUser(w http.ResponseWriter, r *http.Request) {
@@ -55,6 +56,7 @@ func (cfg *apiConfig) addUser(w http.ResponseWriter, r *http.Request) {
 		CreatedAt: user.CreatedAt,
 		UpdatedAt: user.UpdatedAt,
 		Email: user.Email,
+		IsChirpyRed: user.IsChirpyRed,
 	}
 
 	respondWithJSON(w, http.StatusCreated, return_user)
@@ -115,6 +117,7 @@ func (cfg *apiConfig) loginUser(w http.ResponseWriter, r *http.Request) {
 			Email: user.Email,
 			Token: token,
 			Refresh_token: db_rtoken.Token,
+			IsChirpyRed: user.IsChirpyRed,
 		}
 
 		respondWithJSON(w, http.StatusOK, return_user)
@@ -237,6 +240,7 @@ func (cfg *apiConfig) updateUser(w http.ResponseWriter, r *http.Request) {
 		CreatedAt: user.CreatedAt,
 		UpdatedAt: user.UpdatedAt,
 		Email: user.Email,
+		IsChirpyRed: user.IsChirpyRed,
 	}
 
 	respondWithJSON(w, http.StatusOK, return_user)
