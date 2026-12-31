@@ -91,10 +91,27 @@ func (cfg *apiConfig) validate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (cfg *apiConfig) getChirps(w http.ResponseWriter, r *http.Request) {
-	chirps, err := cfg.dbQueries.GetAllChirps(r.Context())
-	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Couldn't get chirps")
-		return
+	var chirps []database.Chirp
+	var err error
+	s := r.URL.Query().Get("author_id")
+	if s == "" {
+		chirps, err = cfg.dbQueries.GetAllChirps(r.Context())
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Couldn't get chirps")
+			return
+		}
+	} else {
+		authorId, err := uuid.Parse(s)
+		if err != nil {
+			respondWithError(w, http.StatusNotFound, "Author not found")
+			return
+		}
+
+		chirps, err = cfg.dbQueries.GetAllChirpsForAuthor(r.Context(), authorId)
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Couldn't get chirps")
+			return
+		}
 	}
 	var return_values []responseChirp
 	for _, chirp := range chirps {
